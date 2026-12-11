@@ -118,7 +118,13 @@ def cleanLabels(labels, rois_to_delete):
         [type]: [description]
     """
     clean_labels = np.zeros(labels.shape, dtype=np.int32)
-    
+
+    # Lookup table instead of searching rois_to_delete for every voxel
+    delete = np.zeros(np.max(labels)+1, dtype=np.bool_)
+    for r in rois_to_delete:
+        if 0 <= r < delete.size:
+            delete[r] = True
+
     # Iterate through stack
     for i in range(labels.shape[0]):
         for j in range(labels.shape[1]):
@@ -130,7 +136,7 @@ def cleanLabels(labels, rois_to_delete):
                     continue
                 
                 # Not background label, check if label should remain
-                if (rois_to_delete==l).sum() > 0:
+                if delete[l]:
                     clean_labels[i,j,k] = 0
 
                 else:
@@ -175,7 +181,8 @@ def getROIsizes(labels):
     Returns:
         numpy.ndarray: the size of each ROI area
     """
-    roi_sizes = np.zeros(np.max(labels), dtype=np.uint16)
+    # N+1 entries (labels 0...N); int64 since uint16 wraps beyond 65535 px
+    roi_sizes = np.zeros(np.max(labels)+1, dtype=np.int64)
 
     for i in range(labels.shape[0]):
         for j in range(labels.shape[1]):

@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spine example picker</title>
+<style>
+:root {
+  --bg: #f6f7f9; --card: #ffffff; --ink: #1d2330; --muted: #5d6677; --line: #dde1e8;
+  --accent: #2a63d6; --accent-ink: #ffffff; --sel: #e8f0ff;
+  --correct: #1f8a5b; --split: #b4610a; --merged: #7a4bc2; --false: #c0353a; --unsure: #6b7280;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12151b; --card: #1b2029; --ink: #e6e9ef; --muted: #9aa3b2; --line: #2c3340;
+    --accent: #6d9bff; --accent-ink: #0d1117; --sel: #1d2a44;
+    --correct: #4cc38a; --split: #f0a04b; --merged: #b39af0; --false: #f07278; --unsure: #9ca3af;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+       font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 1400px; margin: 0 auto; padding: 20px 16px 190px; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+.lead { color: var(--muted); margin: 0 0 14px; max-width: 900px; }
+.lead b.m { color: #d000d0; } .lead b.c { color: #0098b8; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 12px 0 16px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tab { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px;
+       padding: 5px 12px; cursor: pointer; font: inherit; }
+.tab[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.tab .n { opacity: .75; margin-left: 4px; font-variant-numeric: tabular-nums; }
+select { font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line);
+         background: var(--card); color: var(--ink); }
+label.inline { color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+.desc { color: var(--muted); margin: -6px 0 12px; min-height: 1.4em; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--card-w, 460px), 100%), 1fr)); gap: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px;
+        cursor: pointer; user-select: none; }
+.card.sel { outline: 2px solid var(--accent); background: var(--sel); }
+.card img { width: 100%; image-rendering: pixelated; display: block; border-radius: 4px; background: #000; }
+.planes { display: grid; grid-template-columns: repeat(5, 1fr); color: var(--muted); font-size: 11px;
+          text-align: center; margin: 2px 0 4px; }
+.meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.meta .id { font-weight: 600; font-variant-numeric: tabular-nums; }
+.meta .sub { color: var(--muted); font-size: 12px; }
+.badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; color: #fff; white-space: nowrap; }
+.k-correct { background: var(--correct); } .k-split { background: var(--split); }
+.k-merged { background: var(--merged); } .k-false { background: var(--false); } .k-unsure { background: var(--unsure); }
+.check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.empty { color: var(--muted); padding: 40px 0; text-align: center; }
+.bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line);
+       padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -4px 16px rgba(0,0,0,.08); }
+.bar .inner { max-width: 1400px; margin: 0 auto; }
+.bar .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.bar .summary { color: var(--muted); }
+.bar .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; max-height: 64px; overflow-y: auto; }
+.chip { font-size: 12px; border-radius: 999px; padding: 2px 4px 2px 8px; color: #fff; display: inline-flex;
+        align-items: center; gap: 4px; }
+.chip button { border: 0; background: rgba(255,255,255,.25); color: #fff; border-radius: 999px; width: 18px;
+               height: 18px; cursor: pointer; line-height: 1; padding: 0; }
+textarea { width: 100%; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 6px 8px;
+           border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+           resize: none; height: 54px; }
+.btn { font: inherit; border-radius: 6px; padding: 5px 12px; cursor: pointer; border: 1px solid var(--line);
+       background: var(--card); color: var(--ink); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Spine example picker</h1>
+  <p class="lead">Every spot-check sample you scored. Each strip shows the planes z −2 … +2 around the ROI
+    (__CROP_UM__ µm wide, planes 1 µm apart). <b class="m">Magenta</b> = ROI detected by the model and scored
+    by hand (your verdict is the coloured badge); <b class="c">cyan</b> = other ROIs detected by the same model. Click samples to select them, then copy
+    the command at the bottom and run it from the repo root to make <code>email_examples.png</code>.</p>
+
+  <div class="controls">
+    <div class="tabs" id="tabs" role="group" aria-label="Category"></div>
+    <label class="inline">Stack <select id="stack"></select></label>
+    <label class="inline">Model <select id="model"></select></label>
+    <label class="inline">Sort <select id="sort">
+      <option value="p">highest probability first</option>
+      <option value="vol">largest volume first</option>
+      <option value="sid">sample number</option>
+    </select></label>
+    <label class="inline">Size <input type="range" id="size" min="300" max="1300" step="40" value="460"></label>
+    <label class="inline"><input type="checkbox" id="onlySel"> selected only</label>
+  </div>
+  <p class="desc" id="desc"></p>
+  <div class="grid" id="grid"></div>
+  <p class="empty" id="empty" hidden>No samples match these filters.</p>
+</div>
+
+<div class="bar">
+  <div class="inner">
+    <div class="row">
+      <span class="summary" id="summary">Nothing selected yet.</span>
+      <span>
+        <button class="btn" id="clear">Clear selection</button>
+        <button class="btn primary" id="copy">Copy command</button>
+      </span>
+    </div>
+    <div class="chips" id="chips"></div>
+    <textarea id="cmd" readonly aria-label="Command"></textarea>
+  </div>
+</div>
+
+<script>
+const DATA = __DATA__;
+const KINDS = __KINDS__;
+const PRESELECT = __PRESELECT__;
+const LABEL = {all: "All", correct: "Spine", split: "Spine, split", merged: "Merged", false: "Not a spine", unsure: "Unsure"};
+const ORDER = ["correct", "split", "merged", "false", "unsure"];
+const key = d => d.stack + ":" + d.sid;
+let state = {kind: "split", stack: "all", model: "all", sort: "p", onlySel: false};
+let selected = new Map();   // key -> kind
+try {
+  const saved = JSON.parse(localStorage.getItem("spinePicker") || "null");
+  if (saved && Array.isArray(saved.sel)) selected = new Map(saved.sel);
+  else selected = new Map(PRESELECT);
+} catch (e) { selected = new Map(PRESELECT); }
+const save = () => { try { localStorage.setItem("spinePicker", JSON.stringify({sel: [...selected]})); } catch (e) {} };
+const byKey = new Map(DATA.map(d => [key(d), d]));
+
+function options(el, values, labelFn) {
+  el.innerHTML = "";
+  for (const v of values) { const o = document.createElement("option"); o.value = v; o.textContent = labelFn(v); el.appendChild(o); }
+}
+options(document.getElementById("stack"), ["all", ...new Set(DATA.map(d => d.stack))], v => v === "all" ? "all stacks" : v);
+options(document.getElementById("model"), ["all", ...new Set(DATA.map(d => d.model))], v => v === "all" ? "both models" : v);
+
+function filtered(ignoreKind) {
+  return DATA.filter(d => (ignoreKind || state.kind === "all" || d.kind === state.kind)
+    && (state.stack === "all" || d.stack === state.stack)
+    && (state.model === "all" || d.model === state.model)
+    && (!state.onlySel || selected.has(key(d))));
+}
+
+function renderTabs() {
+  const base = filtered(true);
+  const tabs = document.getElementById("tabs");
+  tabs.innerHTML = "";
+  for (const k of ["all", ...ORDER]) {
+    const n = k === "all" ? base.length : base.filter(d => d.kind === k).length;
+    if (k !== "all" && n === 0 && state.kind !== k) continue;
+    const b = document.createElement("button");
+    b.className = "tab"; b.setAttribute("aria-pressed", String(state.kind === k));
+    b.innerHTML = `${LABEL[k]}<span class="n">${n}</span>`;
+    b.onclick = () => { state.kind = k; render(); };
+    tabs.appendChild(b);
+  }
+  document.getElementById("desc").textContent = state.kind === "all" ? "" : KINDS[state.kind];
+}
+
+function card(d) {
+  const k = key(d), el = document.createElement("div");
+  el.className = "card" + (selected.has(k) ? " sel" : "");
+  el.innerHTML = `<img alt="sample ${d.sid}" src="data:image/png;base64,${d.img}">
+    <div class="planes"><span>−2</span><span>−1</span><span>centre</span><span>+1</span><span>+2</span></div>
+    <div class="meta"><span><span class="id">#${d.sid}</span> <span class="sub">${d.stack} · ${d.model} · p ${d.p.toFixed(2)} · ${d.vol} µm³</span></span>
+    <span class="badge k-${d.kind}">${LABEL[d.kind]}</span></div>
+    <div class="meta"><span class="sub">Fiji: x ${d.x}, y ${d.y}, slice ${d.slice}</span>
+    <span class="check"><input type="checkbox" ${selected.has(k) ? "checked" : ""} tabindex="-1"> use</span></div>`;
+  el.onclick = () => { selected.has(k) ? selected.delete(k) : selected.set(k, d.kind); save(); render(); };
+  return el;
+}
+
+function renderGrid() {
+  const rows = filtered(false).slice();
+  const s = state.sort;
+  rows.sort((a, b) => s === "sid" ? (a.stack.localeCompare(b.stack) || a.sid - b.sid) : (b[s] - a[s]));
+  const grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  const frag = document.createDocumentFragment();
+  rows.forEach(d => frag.appendChild(card(d)));
+  grid.appendChild(frag);
+  document.getElementById("empty").hidden = rows.length > 0;
+}
+
+function renderBar() {
+  const groups = {};
+  for (const [k, kind] of selected) (groups[kind] = groups[kind] || []).push(k);
+  const parts = ORDER.filter(k => groups[k]).map(k => `--${k} ${groups[k].join(" ")}`);
+  document.getElementById("cmd").value = parts.length
+    ? "python deepd3/inference/example_crops.py figure " + parts.join(" ") : "";
+  document.getElementById("summary").textContent = selected.size
+    ? `${selected.size} selected — ` + ORDER.filter(k => groups[k]).map(k => `${groups[k].length} ${LABEL[k].toLowerCase()}`).join(", ")
+    : "Nothing selected yet.";
+  const chips = document.getElementById("chips");
+  chips.innerHTML = "";
+  for (const k of ORDER) for (const id of (groups[k] || [])) {
+    const c = document.createElement("span");
+    c.className = `chip k-${k}`; c.textContent = id;
+    const x = document.createElement("button"); x.textContent = "×"; x.title = "Remove";
+    x.onclick = () => { selected.delete(id); save(); render(); };
+    c.appendChild(x); chips.appendChild(c);
+  }
+}
+
+function render() { renderTabs(); renderGrid(); renderBar(); }
+
+for (const id of ["stack", "model", "sort"]) document.getElementById(id).onchange = e => { state[id] = e.target.value; render(); };
+document.getElementById("size").oninput = e => document.documentElement.style.setProperty("--card-w", e.target.value + "px");
+document.getElementById("onlySel").onchange = e => { state.onlySel = e.target.checked; render(); };
+document.getElementById("clear").onclick = () => { selected.clear(); save(); render(); };
+document.getElementById("copy").onclick = async () => {
+  const t = document.getElementById("cmd"), btn = document.getElementById("copy");
+  t.select();
+  let ok = false;
+  try { await navigator.clipboard.writeText(t.value); ok = true; } catch (e) { try { ok = document.execCommand("copy"); } catch (e2) {} }
+  btn.textContent = ok ? "Copied" : "Select + ⌘C";
+  setTimeout(() => (btn.textContent = "Copy command"), 1500);
+};
+// drop saved selections that no longer exist
+for (const k of [...selected.keys()]) if (!byKey.has(k)) selected.delete(k);
+render();
+</script>
+</body>
+</html>

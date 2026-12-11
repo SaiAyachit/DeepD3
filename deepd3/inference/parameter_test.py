@@ -363,7 +363,7 @@ def _plane_background(raw, dend):
     return np.where(np.isnan(bg), np.nanmedian(bg), bg)
 
 
-def spine_table(stack_path, cfg, selection, return_labels=False):
+def spine_table(stack_path, cfg, selection, return_labels=False, maps=None):
     """One row per spine for one stack under one setting. spine_id = the spine's value in
     the label image (returned too with return_labels=True).
 
@@ -381,7 +381,8 @@ def spine_table(stack_path, cfg, selection, return_labels=False):
     qc_flags lists reasons to distrust a row; brightness is NaN when the shaft
     reference is unusable (too few core voxels, or too dim).
     """
-    dend, spine = _get_prediction(cfg["model"], stack_path)
+    # maps: (dend, cleaned spine) probability maps to use instead of the cached tile prediction
+    dend, spine = maps if maps is not None else _get_prediction(cfg["model"], stack_path)
     raw_in = load_raw(stack_path)
     sat_level = SATURATION_FRAC * (np.iinfo(raw_in.dtype).max
                                    if np.issubdtype(raw_in.dtype, np.integer) else raw_in.max())

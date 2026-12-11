@@ -118,6 +118,18 @@ def outline(mask):
     return mask & ~ndimage.binary_erosion(mask, structure=ndimage.generate_binary_structure(2, 1)[None])
 
 
+def outline_roi(mask, top, left, name):
+    """ImageJ polygon around a 2D mask whose top-left pixel is at (top, left) in the image.
+    Traced on a 3x upsampled mask so the outline runs along pixel edges (around the whole ROI
+    pixels, not through their centres); longest contour. None for an empty mask."""
+    up = np.pad(np.kron(mask, np.ones((3, 3), dtype=bool)), 1).astype(float)
+    contours = find_contours(up, 0.5)
+    if not contours:
+        return None
+    c = (max(contours, key=len) - 1 + 0.5) / 3
+    return ImagejRoi.frompoints(np.column_stack([c[:, 1] + left, c[:, 0] + top]), name=name)
+
+
 def make_rois(key, labs, nxy):
     """ImageJ ROIs on the original stack, two per sample on its centre slice: '<id> crop' = the
     area of its TIFF frame (yellow), '<id> spine' = the ROI outline (magenta). All samples look
@@ -128,16 +140,7 @@ def make_rois(key, labs, nxy):
         rect = ImagejRoi(roitype=ROI_TYPE.RECT, top=top, left=left, bottom=top + nxy, right=left + nxy,
                          name=f"{r.sample_id:03d} crop")
         mask = crop(labs[r.model], r.z, r.y, r.x, 1, nxy)[0] == r.spine_id
-        # Trace on a 3x upsampled mask so the outline runs along pixel edges (around the whole
-        # ROI pixels, not through their centres); longest contour, ImageJ pixel coordinates
-        up = np.pad(np.kron(mask, np.ones((3, 3), dtype=bool)), 1).astype(float)
-        contours = find_contours(up, 0.5)
-        if contours:
-            c = (max(contours, key=len) - 1 + 0.5) / 3
-            spine = ImagejRoi.frompoints(np.column_stack([c[:, 1] + left, c[:, 0] + top]),
-                                         name=f"{r.sample_id:03d} spine")
-        else:
-            spine = None
+        spine = outline_roi(mask, top, left, f"{r.sample_id:03d} spine")
         for roi, color in [(rect, CROP_COLOR), (spine, SPINE_COLOR)]:
             if roi is not None:
                 roi.position = int(r.z) + 1   # slice in Fiji (1-based)
